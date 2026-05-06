@@ -1,0 +1,125 @@
+import { useMemo } from "react";
+import {
+  createBrowserRouter,
+  createRoutesFromElements,
+  redirect,
+  Route,
+  RouterProvider,
+} from "react-router-dom";
+import AppLayout from "./layout/AppLayout";
+import Home from "./components/Home";
+import Schedule from "./components/Schedule";
+import AttendanceHistory from "./components/AttendanceHistory";
+import SubjectWiseAttendance from "./components/SubjectWiseAttendance";
+import MyClasses from "./components/MyClasses";
+import Session from "./components/Session";
+import Report from "./components/Report";
+import Manage from "./components/Manage";
+import AdminSchedule from "./components/AdminSchedule";
+import AdminTeacherpage from "./components/AdminTeacherpage";
+import AdminStudentpage from "./components/AdminStudentpage";
+import Login from "./components/Login";
+import { useAuth } from "./context/AuthContext";
+import PrivateRoute from "./components/PrivateRoute";
+
+function App() {
+  const { user } = useAuth();
+  const userId = user?.userId;
+
+  const router = useMemo(
+    () =>
+      createBrowserRouter(
+        createRoutesFromElements(
+          <>
+            <Route path="/login" element={<Login />} />
+            {/* <Route path="/signup" element={<Signup />} /> */}
+            <Route
+              path="/"
+              element={
+                <PrivateRoute>
+                  <AppLayout />
+                </PrivateRoute>
+              }
+            >
+              {/* for students */}
+              <Route
+                path="students"
+                element={<Home />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/studentHomePage/${userId}`,
+                  );
+                  return res.json();
+                }}
+              />
+
+              <Route 
+              path="students/schedules" 
+              element={<Schedule />} 
+              loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/schedules/${userId}`,
+                  );
+                  return res.json();
+                }}
+              />
+              <Route
+                path="students/attendance-history"
+                element={<AttendanceHistory />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/student-session-history/${userId}`,
+                  );
+                  return res.json();
+                }}
+              />
+              <Route
+                path="students/attendance-by-subject"
+                element={<SubjectWiseAttendance />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/student-subject-wise-attendace/${userId}`,
+                  );
+                  return res.json();
+                }}
+              />
+
+              {/* for teachers */}
+              <Route path="teachers" element={<MyClasses />} />
+              <Route path="teachers/sessions" element={<Session />} />
+              <Route path="teachers/reports" element={<Report />} />
+
+              {/* for admins */}
+              <Route path="/admin/managements" element={<Manage />} />
+              <Route path="/admin/schedules" element={<AdminSchedule />} />
+              <Route path="/admin/teachers" element={<AdminTeacherpage />} />
+              <Route path="/admin/students" element={<AdminStudentpage />} />
+            </Route>
+          </>,
+        ),
+      ),
+    [userId],
+  );
+
+  return (
+    <RouterProvider router={router} />
+  );
+}
+
+export default App;
