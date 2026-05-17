@@ -21,6 +21,7 @@ import AdminStudentpage from "./components/AdminStudentpage";
 import Login from "./components/Login";
 import { useAuth } from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
+import RoleRedirect from "./components/RoleRedirect";
 
 function App() {
   const { user } = useAuth();
@@ -41,6 +42,7 @@ function App() {
                 </PrivateRoute>
               }
             >
+              <Route index element={<RoleRedirect />} />
               {/* for students */}
               <Route
                 path="students"

@@ -9,22 +9,31 @@ function Login() {
   const [password,setPassword] = useState("")
 
   const handleLogin = async () => {
-    const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/login`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ email, password }),
-    });
+    try {
+      const res = await fetch(`${import.meta.env.VITE_API_BASE_URL}/login`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify({ email, password }),
+      });
 
-    if (res.ok) {
-      const data = await res.json(); 
-      // { name, role, token }
+      if (res.ok) {
+        const data = await res.json();
+        // expected shape: { name, role, token, userId? }
+        console.log(data);
+        
+        setUser(data);
+        navigate("/", { replace: true });
+        return;
+      }
 
-      setUser(data);   // 🔥 store user
-      navigate("/");   // go to app
-    } else {
-      alert("User not found");
+      const message = await res.text().catch(() => "");
+      alert(message || "Login failed");
+    } catch (err) {
+      alert(
+        `Cannot reach server. Check VITE_API_BASE_URL and backend/CORS.\n\n${String(err)}`,
+      );
     }
   };
 
