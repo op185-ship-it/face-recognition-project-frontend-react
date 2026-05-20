@@ -22,6 +22,7 @@ import Login from "./components/Login";
 import { useAuth } from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
 import RoleRedirect from "./components/RoleRedirect";
+import CaptureFaces from "./components/CaptureFaces";
 
 function App() {
   const { user } = useAuth();
@@ -100,6 +101,23 @@ function App() {
                   );
                   return res.json();
                 }}
+              />
+
+              <Route
+              path="students/capture-faces"
+              element={<CaptureFaces/>}
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                console.log(userId);
+                
+                const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/students/info-for-image-store/${userId}`,
+                );
+
+                return res.json();
+              }}
               />
 
               {/* for teachers */}
