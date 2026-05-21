@@ -1,5 +1,11 @@
 /* eslint-disable react-refresh/only-export-components */
-import { createContext, useContext, useMemo, useState } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useMemo,
+  useState,
+} from "react";
 
 const AuthContext = createContext();
 
@@ -17,7 +23,7 @@ function loadStoredUser() {
 export const AuthProvider = ({ children }) => {
   const [user, setUserState] = useState(() => loadStoredUser());
 
-  const setUser = (nextUser) => {
+  const setUser = useCallback((nextUser) => {
     setUserState(nextUser);
     try {
       if (nextUser) {
@@ -28,9 +34,14 @@ export const AuthProvider = ({ children }) => {
     } catch {
       // ignore storage failures (private mode, quota, etc.)
     }
-  };
+  }, []);
 
-  const value = useMemo(() => ({ user, setUser }), [user]);
+  const logout = useCallback(() => setUser(null), [setUser]);
+
+  const value = useMemo(
+    () => ({ user, setUser, logout }),
+    [user, setUser, logout],
+  );
 
   return (
     <AuthContext.Provider value={value}>

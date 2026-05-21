@@ -1,22 +1,33 @@
 import React from "react";
 import { navItems } from "../cofigs/Navconfigs";
-import { NavLink } from "react-router-dom";
+import { NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
 import { LogOut } from "lucide-react";
-import CaptureFaces from "./CaptureFaces";
 
 function TopNavbar({role}) {
 
-  const {user,setUser} = useAuth()
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
 
-  const username = user?.name
-  const name = username.split(" ")
+  const username = user?.name || "";
+  const nameParts = username.split(" ").filter(Boolean);
+  const initials =
+    nameParts.length >= 2
+      ? `${nameParts[0].charAt(0)} ${nameParts[1].charAt(0)}`
+      : nameParts.length === 1
+        ? `${nameParts[0].charAt(0)}`
+        : "?";
   // console.log(name[1].charAt(0));
   
 
   const allowedItems = navItems.filter(
     item=>item.roles.includes(role)
   )
+
+  const handleLogout = () => {
+    logout();
+    navigate("/login", { replace: true });
+  };
 
   return (
     <div className="text-lg bold flex justify-between p-4">
@@ -38,7 +49,7 @@ function TopNavbar({role}) {
       <div className="dropdown dropdown-end">
   <div tabIndex={0} role="button" className="avatar avatar-online avatar-placeholder">
      <div className="bg-base-200 text-neutral-content w-12 md:w-16 rounded-full">
-    <span className="text-xl font-normal">{name[0].charAt(0)} {name[1].charAt(0)}</span>
+    <span className="text-xl font-normal">{initials}</span>
   </div>
   </div>
   <ul tabIndex="-1" className="dropdown-content menu bg-base-100 rounded-box z-1 w-52 p-2 shadow-sm">
@@ -51,13 +62,14 @@ function TopNavbar({role}) {
       </li>
     </NavLink>
 
-      <NavLink>
-    <li><div>
-      Logout
-      <LogOut className="w-4" />
-    </div>
+    <li>
+      <button type="button" onClick={handleLogout} className="w-full">
+        <div className="flex items-center justify-between w-full">
+          <span>Logout</span>
+          <LogOut className="w-4" />
+        </div>
+      </button>
     </li>
-      </NavLink>
   </ul>
 </div>
     </div>
