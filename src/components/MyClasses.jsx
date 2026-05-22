@@ -1,4 +1,6 @@
 import React, { useState } from 'react'
+import { useAuth } from '../context/AuthContext'
+import { useLoaderData } from 'react-router-dom';
 
 // dummy students data — replace with API call later
 const STUDENTS = [
@@ -9,7 +11,21 @@ const STUDENTS = [
   { id: 5, roll: "8ECE005", name: "Karan Singh" },
 ]
 
+// const data = useAuth()
+// 
+// console.log(data);
+
+
 function MyClasses() {
+
+
+  const { user } = useAuth();
+  const userId = user?.userId;
+
+  const data = useLoaderData()
+
+  console.log(data);
+
   const [phase, setPhase] = useState("idle")
   const [time, setTime] = useState(null)
 
@@ -211,12 +227,14 @@ function MyClasses() {
       )}
 
       {/* ── CLASS CARD — always visible ── */}
-      <div className='bg-base-100 rounded-xl mx-2 p-2'>
+      {data.map((item,index)=>(
+        <React.Fragment key={data.scheduleId}>
+          <div className='bg-base-100 rounded-xl mx-2 p-2'>
         <div className="flex justify-between p-2">
           <div>
-            <p className="font-bold">Organisational Behaviour</p>
-            <p className="text-xs text-slate-500 pt-4">OE-EC804C · 8ECE1</p>
-            <p className="text-xs text-slate-500">Monday · 9:00 – 10:00</p>
+            <p className="font-bold">{item.subjectName}</p>
+            <p className="text-xs text-slate-500 pt-4">{item.subjectCode} · {item.classRoomName}</p>
+            <p className="text-xs text-slate-500">{item.dayOfWeek} · {item.startTime} – {item.endTime}</p>
           </div>
           {phase === "idle" ? (
             <button onClick={handleStartClass} className="btn btn-soft btn-success mt-5">
@@ -228,6 +246,9 @@ function MyClasses() {
         </div>
         <div className="divider m-0 px-2"></div>
       </div>
+        </React.Fragment>
+      ))}
+
     </>
   )
 }

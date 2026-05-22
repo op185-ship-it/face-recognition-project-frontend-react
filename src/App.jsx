@@ -28,6 +28,9 @@ function App() {
   const { user } = useAuth();
   const userId = user?.userId;
 
+  // console.log(user);
+  
+
   const router = useMemo(
     () =>
       createBrowserRouter(
@@ -124,7 +127,18 @@ function App() {
               <Route 
               path="teachers" 
               element={<MyClasses />} 
-              
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/schedules`,
+                );
+                // console.log(response.json());
+                
+                return response.json();
+              }}
+
               />
               <Route path="teachers/sessions" element={<Session />} />
               <Route path="teachers/reports" element={<Report />} />
