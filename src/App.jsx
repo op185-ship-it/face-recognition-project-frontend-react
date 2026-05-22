@@ -126,7 +126,18 @@ function App() {
               <Route path="teachers/reports" element={<Report />} />
 
               {/* for admins */}
-              <Route path="/admin/managements" element={<Manage />} />
+              <Route path="/admin/managements" 
+              element={<Manage />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/admins/managements`,
+                );
+                return response.json();
+              }}
+              />
               <Route path="/admin/schedules" element={<AdminSchedule />} />
               <Route path="/admin/teachers" element={<AdminTeacherpage />} />
               <Route path="/admin/students" element={<AdminStudentpage />} />

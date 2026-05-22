@@ -1,9 +1,6 @@
 import { Plus } from "lucide-react";
-import React, { useRef } from "react";
-import { useLoaderData } from "react-router-dom";
-
-
-
+import React, { useRef, useState } from "react";
+import { data, useLoaderData } from "react-router-dom";
 
 function Manage() {
   // modals for quick actions
@@ -13,9 +10,91 @@ function Manage() {
   const classroomFormRef = useRef(null);
   const subjectFormRef = useRef(null);
 
-  const data = useLoaderData()
-  console.log(data);
-  
+  const loaderData = useLoaderData();
+  const [data, setData] = useState(loaderData);
+
+  const refreshData = async () => {
+    const res = await fetch(
+      `${import.meta.env.VITE_API_BASE_URL}/admins/managements`,
+    );
+    const json = await res.json();
+    setData(json);
+  };
+
+  // handler function for quick actions
+  const handleAddDepartment = async () => {
+    const form = departmentFormRef.current;
+
+    const payload = {
+      departmentName: form.department.value,
+      departmentCode: form.departmentCode.value,
+    };
+
+    await fetch(`${import.meta.env.VITE_API_BASE_URL}/departments`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(payload),
+    });
+
+    document.getElementById("my_department_modal").close();
+
+    form.reset();
+
+    await refreshData(); // 🔥 THIS updates UI immediately
+  };
+  console.log(loaderData);
+
+
+  const handleAddClassroom = async () =>{
+    const form = classroomFormRef.current
+
+     const payload = {
+    departmentCode: form.department.value,
+    semester: form.semester.value,
+    classRoomName: form.classroom.value,
+  };
+
+  console.log(payload);
+
+  try {
+    const response = await fetch(
+      `${import.meta.env.VITE_API_BASE_URL}/classrooms`,
+      {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+        },
+        body: JSON.stringify(payload),
+      }
+    );
+
+    // if (!response.created) {
+    //   throw new Error("Failed to add classroom");
+    // }
+
+    const result = await response.json();
+
+    console.log(result);
+
+    // close modal
+    document.getElementById("my_classroom_modal").close();
+
+    // reset form
+    form.reset();
+
+    // refresh UI
+    // revalidator.revalidate();
+    // OR refreshData()
+
+  } catch (error) {
+    console.error(error);
+    alert("Something went wrong");
+  }
+    
+
+  }
 
   return (
     <>
@@ -29,27 +108,35 @@ function Manage() {
         <div className="grid grid-cols-2 gap-1">
           <div className=" shadow bg-base-100">
             <div className="stat">
-              <div className="stat-value  text-center text-primary">{data.noOfDepartments}</div>
+              <div className="stat-value  text-center text-primary">
+                {data.noOfDepartments}
+              </div>
               <div className="stat-title text-center ">DEPARTMENTS</div>
             </div>
           </div>
           <div className=" shadow bg-base-100">
             <div className="stat">
-              <div className="stat-value text-secondary text-center">{data.noOfClassrooms}</div>
+              <div className="stat-value text-secondary text-center">
+                {data.noOfClassrooms}
+              </div>
               <div className="stat-title text-center">CLASSROOMS</div>
               {/* <div className="stat-desc text-center">51/62</div> */}
             </div>
           </div>
           <div className="  shadow bg-base-100">
             <div className="stat">
-              <div className="stat-value text-warning text-center">{data.noOfStudents}</div>
+              <div className="stat-value text-warning text-center">
+                {data.noOfStudents}
+              </div>
               <div className="stat-title text-center">STUDENTS</div>
               {/* <div className="stat-desc text-center">51/62</div> */}
             </div>
           </div>
           <div className="  shadow bg-base-100">
             <div className="stat">
-              <div className="stat-value text-success text-center">{data.noOfTeachers}</div>
+              <div className="stat-value text-success text-center">
+                {data.noOfTeachers}
+              </div>
               <div className="stat-title text-center">TEACHERS</div>
               {/* <div className="stat-desc text-center">51/62</div> */}
             </div>
@@ -67,9 +154,9 @@ function Manage() {
         <div className="grid grid-cols-2 md:grid-cols-3 w-full justify-center px-2 pb-4 gap-4">
           <button
             className="col-span-1 btn-soft btn-primary btn"
-            onClick={() =>
-              document.getElementById("my_department_modal").showModal()
-            }
+            onClick={() => {
+              document.getElementById("my_department_modal").showModal();
+            }}
           >
             <Plus />
             Department
@@ -103,7 +190,11 @@ function Manage() {
                       defaultValue=""
                     />
 
-                    <button type="button" className="btn btn-neutral mt-4">
+                    <button
+                      type="button"
+                      className="btn btn-neutral mt-4"
+                      onClick={handleAddDepartment}
+                    >
                       Add Department
                     </button>
                   </fieldset>
@@ -148,9 +239,14 @@ function Manage() {
                         Select department
                       </option>
                       {/* loop this part */}
-                      <option value="Zig">Zig</option>
-                      <option value="Go">Go</option>
-                      <option value="Rust">Rust</option>
+                      {data?.departments?.map((department) => (
+                        <option
+                          key={department.departmentId}
+                          value={department.departmentCode}
+                        >
+                          {department.departmentCode}
+                        </option>
+                      ))}
                     </select>
                     <label className="label">Semester</label>
                     <select
@@ -162,9 +258,14 @@ function Manage() {
                         Select semester
                       </option>
                       {/* loop this part */}
-                      <option value="Zig">Zig</option>
-                      <option value="Go">Go</option>
-                      <option value="Rust">Rust</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                      <option value="5">5</option>
+                      <option value="6">6</option>
+                      <option value="7">7</option>
+                      <option value="8">8</option>
                     </select>
 
                     <label className="label">Classroom</label>
@@ -176,7 +277,10 @@ function Manage() {
                       defaultValue=""
                     />
 
-                    <button type="button" className="btn btn-neutral mt-4">
+                    <button type="button" 
+                    className="btn btn-neutral mt-4"
+                    onClick={handleAddClassroom}
+                    >
                       Add Classroom
                     </button>
                   </fieldset>
@@ -282,27 +386,23 @@ function Manage() {
         </div>
 
         {/* department boxes iterate this div using loop*/}
-        {data.departments.map((d,index) =>(
+        {data.departments.map((d, index) => (
           <React.Fragment key={index}>
             <div className="flex justify-between p-2">
-          <div>
-            <p className="font-bold">{d.departmentName}</p>
-            <p className="text-xs text-slate-500">
-              {d.departmentCode} ,
-              {d.noOfClasses} classes ,
-              {d.noOfStudents} students ,
-              {d.noOfTeachers} teachers
-            </p>
-          </div>
-          {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
-          <button className="btn btn-soft btn-warning">Details</button>
-        </div>
-        <div className="divider m-0 px-2"></div>
-
+              <div>
+                <p className="font-bold">{d.departmentName}</p>
+                <p className="text-xs text-slate-500">
+                  {d.departmentCode} ,{d.noOfClasses} classes ,{d.noOfStudents}{" "}
+                  students ,{d.noOfTeachers} teachers
+                </p>
+              </div>
+              {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
+              <button className="btn btn-soft btn-warning">Details</button>
+            </div>
+            <div className="divider m-0 px-2"></div>
           </React.Fragment>
         ))}
 
-        
         {/* upto this loop this mal */}
       </div>
 
@@ -313,22 +413,20 @@ function Manage() {
         </div>
 
         {/* classrrom boxes iterate this div using loop*/}
-        {data.classRooms.map((d,index) =>(
+        {data.classRooms.map((d, index) => (
           <React.Fragment key={index}>
             <div className="flex justify-between p-2">
-          <div>
-            <p className="font-bold">{d.classRoomName}</p>
-            <p className="text-xs text-slate-500">
-              {d.departmentName} ,
-              Semester {d.sem} ,
-              {d.noOfStudents} students 
-            </p>
-          </div>
-          {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
-          <button className="btn btn-soft btn-warning">Details</button>
-        </div>
-        <div className="divider m-0 px-2"></div>
-
+              <div>
+                <p className="font-bold">{d.classRoomName}</p>
+                <p className="text-xs text-slate-500">
+                  {d.departmentName} , Semester {d.sem} ,{d.noOfStudents}{" "}
+                  students
+                </p>
+              </div>
+              {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
+              <button className="btn btn-soft btn-warning">Details</button>
+            </div>
+            <div className="divider m-0 px-2"></div>
           </React.Fragment>
         ))}
         {/* upto this loop this mal */}
