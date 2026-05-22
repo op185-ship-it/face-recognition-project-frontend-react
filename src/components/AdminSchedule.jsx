@@ -1,7 +1,11 @@
 import { Plus } from 'lucide-react'
 import React from 'react'
+import { useLoaderData } from 'react-router-dom'
 
 function AdminSchedule() {
+
+  const data = useLoaderData()
+
   return (
     <>
     {/* for adding new schedules */}
@@ -31,16 +35,20 @@ function AdminSchedule() {
       </div>
 
     {/* department boxes iterate this div using loop*/}
-        <div className="bg-slate-800 rounded-xl flex justify-between p-4 m-2">
+        {data.map((item,index)=>(
+          <React.Fragment key={index}>
+            <div className="bg-slate-800 rounded-xl flex justify-between p-4 m-2">
           <div>
-          <p className="font-bold">Organisational Behaviour</p>
-          <p className="text-xs text-slate-500">OE-EC804C · 8ECE1</p>
-          <p className="text-xs text-slate-400">Monday · 09:00 – 10:00</p>
-          <p className="text-xs text-slate-500">Prof. Sharma</p>
+          <p className="font-bold">{item.subjectName}</p>
+          <p className="text-xs text-slate-500 font-bold">{item.subjectCode} · {item.classRoomName}</p>
+          <p className="text-xs text-slate-400">{item.dayOfWeek} · {item.startTime} – {item.endTime}</p>
+          <p className="text-xs text-slate-500">{item.teacherName}</p>
           </div>
           {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
-          <button className="btn btn-soft btn-error">Remove</button>
+          {/* <button className="btn btn-soft btn-error">Remove</button> */}
         </div>
+          </React.Fragment>
+        ))}
         
         {/* upto this loop this mal */}  
     </>
