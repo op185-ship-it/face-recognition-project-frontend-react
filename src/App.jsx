@@ -121,7 +121,11 @@ function App() {
               />
 
               {/* for teachers */}
-              <Route path="teachers" element={<MyClasses />} />
+              <Route 
+              path="teachers" 
+              element={<MyClasses />} 
+              
+              />
               <Route path="teachers/sessions" element={<Session />} />
               <Route path="teachers/reports" element={<Report />} />
 
@@ -167,7 +171,20 @@ function App() {
               }} 
               
               />
-              <Route path="/admin/students" element={<AdminStudentpage />} />
+              <Route 
+              path="/admin/students" 
+              element={<AdminStudentpage />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/students`,
+                );
+                return response.json();
+              }}
+
+              />
             </Route>
           </>,
         ),

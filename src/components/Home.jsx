@@ -68,7 +68,8 @@ const data = useLoaderData();
         {/* day routine boxes iterate this div using loop*/}
         { data.todaysClasses.map((cls, index) => {
           console.log(cls);
-          
+        
+          return(
   <React.Fragment key={index}>
     <div className="flex justify-between p-2">
       <div>
@@ -83,6 +84,7 @@ const data = useLoaderData();
 
     <div className="divider m-0 px-2"></div>
   </React.Fragment>
+          )
 })}
         {/* upto this loop this mal */}
       </div>

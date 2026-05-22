@@ -13,6 +13,9 @@ function Manage() {
   const loaderData = useLoaderData();
   const [data, setData] = useState(loaderData);
 
+  console.log(data);
+  
+
   const refreshData = async () => {
     const res = await fetch(
       `${import.meta.env.VITE_API_BASE_URL}/admins/managements`,
@@ -46,58 +49,102 @@ function Manage() {
   };
   console.log(loaderData);
 
+  const handleAddClassroom = async () => {
+    const form = classroomFormRef.current;
 
-  const handleAddClassroom = async () =>{
-    const form = classroomFormRef.current
+    const payload = {
+      departmentCode: form.department.value,
+      semester: form.semester.value,
+      classRoomName: form.classroom.value,
+    };
 
-     const payload = {
-    departmentCode: form.department.value,
-    semester: form.semester.value,
-    classRoomName: form.classroom.value,
+    console.log(payload);
+
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/classrooms`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
+        },
+      );
+
+      // if (!response.created) {
+      //   throw new Error("Failed to add classroom");
+      // }
+
+      const result = await response.json();
+
+      console.log(result);
+
+      // close modal
+      document.getElementById("my_classroom_modal").close();
+
+      // reset form
+      form.reset();
+
+      // refresh UI
+      // revalidator.revalidate();
+      // OR refreshData()
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong");
+    }
   };
 
-  console.log(payload);
+  const handleAddSubject = async () => {
+    const form = subjectFormRef.current;
 
-  try {
-    const response = await fetch(
-      `${import.meta.env.VITE_API_BASE_URL}/classrooms`,
-      {
-        method: "POST",
-        headers: {
-          "Content-Type": "application/json",
+    const departmentCode = form.department.value;
+    const semester = form.semester.value;
+
+    const payload = {
+      subjectName: form.subjectName.value,
+      subjectCode: form.subjectCode.value,
+    };
+
+    console.log(payload);
+
+    try {
+      const response = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/departments/${departmentCode}/${semester}/subjects`,
+        {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json",
+          },
+          body: JSON.stringify(payload),
         },
-        body: JSON.stringify(payload),
+      );
+
+      if (!response.ok) {
+        // throw new Error("Failed to add subject");
       }
-    );
 
-    // if (!response.created) {
-    //   throw new Error("Failed to add classroom");
-    // }
+      const result = await response.json();
 
-    const result = await response.json();
+      console.log(result);
 
-    console.log(result);
+      // reset form
+      form.reset();
 
-    // close modal
-    document.getElementById("my_classroom_modal").close();
+      // close modal
+      document.getElementById("my_subject_modal").close();
 
-    // reset form
-    form.reset();
-
-    // refresh UI
-    // revalidator.revalidate();
-    // OR refreshData()
-
-  } catch (error) {
-    console.error(error);
-    alert("Something went wrong");
-  }
-    
-
-  }
+      // refresh UI
+      await refreshData();
+    } catch (error) {
+      console.error(error);
+      alert("Something went wrong while adding subject");
+    }
+  };
 
   return (
     <>
+      {/* welcome message */}
       <div className="px-2 py-4 font-mono">
         <h1 className="text-2xl">Welcome,Admin</h1>
         <p className="text-xs">Institute-wide management</p>
@@ -277,9 +324,10 @@ function Manage() {
                       defaultValue=""
                     />
 
-                    <button type="button" 
-                    className="btn btn-neutral mt-4"
-                    onClick={handleAddClassroom}
+                    <button
+                      type="button"
+                      className="btn btn-neutral mt-4"
+                      onClick={handleAddClassroom}
                     >
                       Add Classroom
                     </button>
@@ -324,24 +372,34 @@ function Manage() {
                         Select semester
                       </option>
                       {/* loop this part */}
-                      <option value="Zig">Zig</option>
-                      <option value="Go">Go</option>
-                      <option value="Rust">Rust</option>
+                      <option value="1">1</option>
+                      <option value="2">2</option>
+                      <option value="3">3</option>
+                      <option value="4">4</option>
+                      <option value="5">5</option>
+                      <option value="6">6</option>
+                      <option value="7">7</option>
+                      <option value="8">8</option>
                     </select>
 
-                    <label className="label">Department Code</label>
+                    <label className="label">Department</label>
                     <select
                       defaultValue=""
                       className="select select-secondary"
-                      name="departmentCode"
+                      name="department"
                     >
                       <option value="" disabled={true}>
                         Select department
                       </option>
                       {/* loop this part */}
-                      <option value="Zig">Zig</option>
-                      <option value="Go">Go</option>
-                      <option value="Rust">Rust</option>
+                      {data?.departments?.map((department) => (
+                        <option
+                          key={department.departmentId}
+                          value={department.departmentCode}
+                        >
+                          {department.departmentCode}
+                        </option>
+                      ))}
                     </select>
 
                     <label className="label">Subject Name</label>
@@ -361,7 +419,11 @@ function Manage() {
                       defaultValue=""
                     />
 
-                    <button type="button" className="btn btn-neutral mt-4">
+                    <button
+                      type="button"
+                      className="btn btn-neutral mt-4"
+                      onClick={handleAddSubject}
+                    >
                       Add Subject
                     </button>
                   </fieldset>
@@ -370,7 +432,12 @@ function Manage() {
               <div className="modal-action">
                 <form method="dialog">
                   {/* if there is a button in form, it will close the modal */}
-                  <button className="btn">Close</button>
+                  <button
+                    className="btn"
+                    // onClick={subjectFormRef.current.reset()}
+                  >
+                    Close
+                  </button>
                 </form>
               </div>
             </div>
@@ -421,6 +488,31 @@ function Manage() {
                 <p className="text-xs text-slate-500">
                   {d.departmentName} , Semester {d.sem} ,{d.noOfStudents}{" "}
                   students
+                </p>
+              </div>
+              {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
+              <button className="btn btn-soft btn-warning">Details</button>
+            </div>
+            <div className="divider m-0 px-2"></div>
+          </React.Fragment>
+        ))}
+        {/* upto this loop this mal */}
+      </div>
+
+      {/* Subjects */}
+      <div className="bg-base-100 mt-6 mx-2 rounded-xl">
+        <div className="flex justify-between p-2 mb-4">
+          <p className="text-slate-500 font-mono font-semibold">Subjects</p>
+        </div>
+
+        {/* classrrom boxes iterate this div using loop*/}
+        {data.subjects.map((d, index) => (
+          <React.Fragment key={index}>
+            <div className="flex justify-between p-2">
+              <div>
+                <p className="font-bold">{d.subjectNameAndCode}</p>
+                <p className="text-xs text-slate-500">
+                  {d.departmentNameAndCode} , Semester {d.semester} 
                 </p>
               </div>
               {/* <div className="badge badge-soft badge-success text-xs font-bold">PRESENT</div> */}
