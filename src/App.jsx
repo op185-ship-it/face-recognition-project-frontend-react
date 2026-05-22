@@ -139,7 +139,19 @@ function App() {
               }}
               />
               <Route path="/admin/schedules" element={<AdminSchedule />} />
-              <Route path="/admin/teachers" element={<AdminTeacherpage />} />
+              <Route path="/admin/teachers" 
+              element={<AdminTeacherpage />}
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/teachers`,
+                );
+                return response.json();
+              }} 
+              
+              />
               <Route path="/admin/students" element={<AdminStudentpage />} />
             </Route>
           </>,
