@@ -12,6 +12,8 @@ function Manage() {
 
   const loaderData = useLoaderData();
   const [data, setData] = useState(loaderData);
+  const [mlStatus, setMlStatus] = useState(null); // null | "running" | "success" | "error"
+  const [mlResult, setMlResult] = useState(null);
 
   console.log(data);
   
@@ -142,6 +144,24 @@ function Manage() {
     }
   };
 
+  const handleTrainMlModel = async () => {
+    setMlStatus("running");
+    setMlResult(null);
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/admins/ml/train-model`,
+        { method: "POST" },
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to trigger training");
+      setMlStatus("success");
+      setMlResult(json);
+    } catch (e) {
+      setMlStatus("error");
+      setMlResult({ error: e?.message || "Failed to trigger training" });
+    }
+  };
+
   return (
     <>
       {/* welcome message */}
@@ -200,6 +220,14 @@ function Manage() {
 
         <div className="grid grid-cols-2 md:grid-cols-3 w-full justify-center px-2 pb-4 gap-4">
           <button
+            className="col-span-1 btn-soft btn-accent btn"
+            onClick={handleTrainMlModel}
+            disabled={mlStatus === "running"}
+          >
+            {mlStatus === "running" ? "Training..." : "Train ML Model"}
+          </button>
+
+          <button
             className="col-span-1 btn-soft btn-primary btn"
             onClick={() => {
               document.getElementById("my_department_modal").showModal();
@@ -252,8 +280,17 @@ function Manage() {
                   {/* if there is a button in form, it will close the modal */}
                   <button className="btn">Close</button>
                 </form>
-              </div>
-            </div>
+        </div>
+      </div>
+
+      {mlResult && (
+        <div className="bg-base-100 mt-4 mx-2 rounded-xl p-3 text-xs">
+          <p className="font-mono text-slate-500 mb-2">ML Training Result</p>
+          <pre className="whitespace-pre-wrap break-words">
+            {JSON.stringify(mlResult, null, 2)}
+          </pre>
+        </div>
+      )}
           </dialog>
 
           <button

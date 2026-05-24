@@ -140,8 +140,32 @@ function App() {
               }}
 
               />
-              <Route path="teachers/sessions" element={<Session />} />
-              <Route path="teachers/reports" element={<Report />} />
+              <Route
+                path="teachers/sessions"
+                element={<Session />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/sessions`,
+                  );
+                  return res.json();
+                }}
+              />
+              <Route
+                path="teachers/reports"
+                element={<Report />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/reports`,
+                  );
+                  return res.json();
+                }}
+              />
 
               {/* for admins */}
               <Route path="/admin/managements" 
