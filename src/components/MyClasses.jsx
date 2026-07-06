@@ -2,19 +2,41 @@ import React, { useEffect, useState } from "react";
 import { useAuth } from "../context/AuthContext";
 import { useLoaderData } from "react-router-dom";
 
+const ACTIVE_CLASS_STORAGE_PREFIX = "classtrack_teacher_active_class";
+
+function loadActiveClassState(userId) {
+  if (!userId) return {};
+
+  try {
+    const raw = localStorage.getItem(`${ACTIVE_CLASS_STORAGE_PREFIX}_${userId}`);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
+
 function MyClasses() {
   const { user } = useAuth();
   const data = useLoaderData(); // schedules
+  const storedActiveClass = loadActiveClassState(user?.userId);
 
-  const [activeClassId, setActiveClassId] = useState(null);
-  const [activeSessionId, setActiveSessionId] = useState(null);
-  const [time, setTime] = useState(null);
+  const [activeClassId, setActiveClassId] = useState(
+    storedActiveClass.activeClassId || null
+  );
+  const [activeSessionId, setActiveSessionId] = useState(
+    storedActiveClass.activeSessionId || null
+  );
+  const [time, setTime] = useState(storedActiveClass.time || null);
 
   const [students, setStudents] = useState([]);
 
-  const [activeMode, setActiveMode] = useState(null); // photo | manual | null
+  const [activeMode, setActiveMode] = useState(
+    storedActiveClass.activeMode || null
+  ); // photo | manual | null
   const [images, setImages] = useState([]);
-  const [attendance, setAttendance] = useState({});
+  const [attendance, setAttendance] = useState(
+    storedActiveClass.attendance || {}
+  );
   const [submitStatus, setSubmitStatus] = useState(null); // null | "submitting" | "success" | "error"
   const [submitResult, setSubmitResult] = useState(null);
   const [esp32Url, setEsp32Url] = useState(
@@ -25,6 +47,39 @@ function MyClasses() {
   const activeClass = data?.find(
     (item) => item.scheduleId === activeClassId
   );
+
+  useEffect(() => {
+    if (!user?.userId) return;
+
+    const storageKey = `${ACTIVE_CLASS_STORAGE_PREFIX}_${user.userId}`;
+
+    try {
+      if (!activeClassId) {
+        localStorage.removeItem(storageKey);
+        return;
+      }
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          activeClassId,
+          activeSessionId,
+          time,
+          activeMode,
+          attendance,
+        })
+      );
+    } catch {
+      // ignore storage failures (private mode, quota, etc.)
+    }
+  }, [
+    user?.userId,
+    activeClassId,
+    activeSessionId,
+    time,
+    activeMode,
+    attendance,
+  ]);
 
   // ---------------------------
   // FETCH STUDENTS WHEN CLASS STARTS
@@ -42,12 +97,13 @@ function MyClasses() {
       .then((studentsData) => {
         setStudents(studentsData);
 
-        // initialize attendance map
-        const init = {};
-        studentsData.forEach((s) => {
-          init[s.userId] = false;
+        setAttendance((prev) => {
+          const next = {};
+          studentsData.forEach((s) => {
+            next[s.userId] = prev[s.userId] || false;
+          });
+          return next;
         });
-        setAttendance(init);
       });
   }, [activeClassId, activeClass]);
 
