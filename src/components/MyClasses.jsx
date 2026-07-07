@@ -1,179 +1,393 @@
-import React, { useState } from 'react'
+import React, { useEffect, useState } from "react";
+import { useAuth } from "../context/AuthContext";
+import { useLoaderData } from "react-router-dom";
 
-// dummy students data — replace with API call later
-const STUDENTS = [
-  { id: 1, roll: "8ECE001", name: "Aarav Sharma" },
-  { id: 2, roll: "8ECE002", name: "Priya Mehta" },
-  { id: 3, roll: "8ECE003", name: "Rohan Das" },
-  { id: 4, roll: "8ECE004", name: "Sneha Patel" },
-  { id: 5, roll: "8ECE005", name: "Karan Singh" },
-]
+const ACTIVE_CLASS_STORAGE_PREFIX = "classtrack_teacher_active_class";
+
+function loadActiveClassState(userId) {
+  if (!userId) return {};
+
+  try {
+    const raw = localStorage.getItem(`${ACTIVE_CLASS_STORAGE_PREFIX}_${userId}`);
+    return raw ? JSON.parse(raw) : {};
+  } catch {
+    return {};
+  }
+}
 
 function MyClasses() {
-  const [phase, setPhase] = useState("idle")
-  const [time, setTime] = useState(null)
+  const { user } = useAuth();
+  const data = useLoaderData(); // schedules
+  const storedActiveClass = loadActiveClassState(user?.userId);
 
-  // image mode state
-  const [images, setImages] = useState([])          // list of { url, file } objects
-  const [activeMode, setActiveMode] = useState(null) // "photo" | "manual" | null
+  const [activeClassId, setActiveClassId] = useState(
+    storedActiveClass.activeClassId || null
+  );
+  const [activeSessionId, setActiveSessionId] = useState(
+    storedActiveClass.activeSessionId || null
+  );
+  const [time, setTime] = useState(storedActiveClass.time || null);
 
-  // manual mode state — all start as absent (false)
+  const [students, setStudents] = useState([]);
+
+  const [activeMode, setActiveMode] = useState(
+    storedActiveClass.activeMode || null
+  ); // photo | manual | null
+  const [images, setImages] = useState([]);
   const [attendance, setAttendance] = useState(
-    Object.fromEntries(STUDENTS.map(s => [s.id, false]))
-  )
+    storedActiveClass.attendance || {}
+  );
+  const [submitStatus, setSubmitStatus] = useState(null); // null | "submitting" | "success" | "error"
+  const [submitResult, setSubmitResult] = useState(null);
+  const [esp32Url, setEsp32Url] = useState(
+    import.meta.env.VITE_ESP32_CAM_URL ||
+      `${import.meta.env.VITE_API_BASE_URL}/esp32/capture`
+  );
 
-  // ── handlers ──
+  const activeClass = data?.find(
+    (item) => item.scheduleId === activeClassId
+  );
 
-  function handleStartClass() {
-    setPhase("uploading")
-    setTime(new Date().toLocaleTimeString('en-US'))
-  }
+  useEffect(() => {
+    if (!user?.userId) return;
 
-  function handleEndClass() {
-    // TODO: send to your Spring Boot API
-    if (activeMode === "photo") {
-      console.log("Sending photos:", images.map(i => i.file))
-    } else if (activeMode === "manual") {
-      console.log("Sending attendance:", attendance)
+    const storageKey = `${ACTIVE_CLASS_STORAGE_PREFIX}_${user.userId}`;
+
+    try {
+      if (!activeClassId) {
+        localStorage.removeItem(storageKey);
+        return;
+      }
+
+      localStorage.setItem(
+        storageKey,
+        JSON.stringify({
+          activeClassId,
+          activeSessionId,
+          time,
+          activeMode,
+          attendance,
+        })
+      );
+    } catch {
+      // ignore storage failures (private mode, quota, etc.)
     }
-    // reset everything
-    setPhase("idle")
-    setImages([])
-    setAttendance(Object.fromEntries(STUDENTS.map(s => [s.id, false])))
-    setActiveMode(null)
-    setTime(null)
+  }, [
+    user?.userId,
+    activeClassId,
+    activeSessionId,
+    time,
+    activeMode,
+    attendance,
+  ]);
+
+  // ---------------------------
+  // FETCH STUDENTS WHEN CLASS STARTS
+  // ---------------------------
+  useEffect(() => {
+    if (!activeClassId) return;
+
+    const classRoomName = activeClass?.classRoomName;
+    if (!classRoomName) return;
+
+    fetch(
+      `${import.meta.env.VITE_API_BASE_URL}/classrooms/${classRoomName}/students`
+    )
+      .then((res) => res.json())
+      .then((studentsData) => {
+        setStudents(studentsData);
+
+        setAttendance((prev) => {
+          const next = {};
+          studentsData.forEach((s) => {
+            next[s.userId] = prev[s.userId] || false;
+          });
+          return next;
+        });
+      });
+  }, [activeClassId, activeClass]);
+
+  // ---------------------------
+  // START CLASS
+  // ---------------------------
+  async function handleStartClass(scheduleId) {
+    setSubmitStatus(null);
+    setSubmitResult(null);
+    setActiveMode(null);
+    setImages([]);
+
+    setActiveClassId(scheduleId);
+    setTime(new Date().toLocaleTimeString("en-US"));
+
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/attendance/sessions/${scheduleId}`,
+        { method: "POST" }
+      );
+      if (!res.ok) throw new Error("Failed to start class");
+      const json = await res.json();
+      setActiveSessionId(json.sessionId);
+    } catch (e) {
+      setSubmitStatus("error");
+      setSubmitResult({ error: e?.message || "Failed to start class" });
+      setActiveSessionId(null);
+    }
   }
 
+  // ---------------------------
+  // END CLASS
+  // ---------------------------
+  function handleEndClass() {
+    setActiveClassId(null);
+    setActiveSessionId(null);
+    setActiveMode(null);
+    setImages([]);
+    setStudents([]);
+    setAttendance({});
+    setTime(null);
+    setSubmitStatus(null);
+    setSubmitResult(null);
+  }
+
+  // ---------------------------
+  // IMAGE HANDLING
+  // ---------------------------
   function handleFileChange(e) {
-    const file = e.target.files[0]
-    if (!file) return
-    const url = URL.createObjectURL(file)
-    setImages(prev => [...prev, { url, file }])   // append, don't replace
-    e.target.value = ""                            // reset input so same file can be picked again
+    const file = e.target.files[0];
+    if (!file) return;
+
+    const url = URL.createObjectURL(file);
+    setImages((prev) => [...prev, { url, file }]);
+
+    e.target.value = "";
   }
 
   function removeImage(index) {
-    setImages(prev => prev.filter((_, i) => i !== index))
+    setImages((prev) => prev.filter((_, i) => i !== index));
   }
 
-  function toggleAttendance(studentId) {
-    setAttendance(prev => ({ ...prev, [studentId]: !prev[studentId] }))
+  async function fetchFromEsp32Cam() {
+    if (!esp32Url) return;
+
+    try {
+      setSubmitStatus("submitting");
+      const res = await fetch(esp32Url, { cache: "no-store" });
+      if (!res.ok) throw new Error("Failed to fetch image from ESP32-CAM");
+      const blob = await res.blob();
+      const file = new File([blob], `esp32-${Date.now()}.jpg`, {
+        type: blob.type || "image/jpeg",
+      });
+
+      const url = URL.createObjectURL(file);
+      setImages((prev) => [...prev, { url, file }]);
+      setActiveMode("photo");
+      setSubmitStatus(null);
+    } catch (e) {
+      setSubmitStatus("error");
+      setSubmitResult({ error: e?.message || "ESP32 fetch failed" });
+    }
   }
 
-  function handleCancelMode() {
-    setActiveMode(null)
-    setImages([])
-    setAttendance(Object.fromEntries(STUDENTS.map(s => [s.id, false])))
+  // ---------------------------
+  // ATTENDANCE TOGGLE
+  // ---------------------------
+  function toggleAttendance(userId) {
+    setAttendance((prev) => ({
+      ...prev,
+      [userId]: !prev[userId],
+    }));
   }
 
+  // ---------------------------
+  // SUBMIT ATTENDANCE
+  // ---------------------------
+  async function submitManualAttendance() {
+    if (!activeSessionId) return;
+    if (!students?.length) return;
+
+    const report = {};
+    students.forEach((s) => {
+      report[s.rollNumber] = attendance[s.userId] ? "PRESENT" : "ABSENT";
+    });
+
+    setSubmitStatus("submitting");
+    setSubmitResult(null);
+
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/attendance/teachers/attendance`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId: activeSessionId,
+            attendanceReport: report,
+          }),
+        }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to save attendance");
+      setSubmitStatus("success");
+      setSubmitResult(json);
+    } catch (e) {
+      setSubmitStatus("error");
+      setSubmitResult({ error: e?.message || "Failed to save attendance" });
+    }
+  }
+
+  async function submitPhotoAttendance() {
+    if (!activeSessionId) return;
+    if (!images.length) return;
+
+    const fd = new FormData();
+    fd.append("groupPhoto", images[0].file);
+
+    setSubmitStatus("submitting");
+    setSubmitResult(null);
+
+    try {
+      const res = await fetch(
+        `${import.meta.env.VITE_API_BASE_URL}/sessions/${activeSessionId}/process-attendance`,
+        { method: "POST", body: fd }
+      );
+      const json = await res.json();
+      if (!res.ok) throw new Error(json?.error || "Failed to process photo");
+      setSubmitStatus("success");
+      setSubmitResult(json);
+    } catch (e) {
+      setSubmitStatus("error");
+      setSubmitResult({ error: e?.message || "Failed to process photo" });
+    }
+  }
+
+  // ---------------------------
+  // UI
+  // ---------------------------
   return (
     <>
       <div className="px-2 py-4 font-mono mb-6">
         <h1 className="text-xl pl-2">MY CLASSES</h1>
       </div>
 
-      {/* ── LIVE SESSION CARD ── */}
-      {phase === "uploading" && (
-        <div className='badge-soft badge-success border-success border rounded-xl mx-2 p-3 mb-3'>
+      {/* ================= LIVE CLASS ================= */}
+      {activeClassId && activeClass && (
+        <div className="badge-soft badge-success border-success border rounded-xl mx-2 p-3 mb-3">
 
-          {/* header */}
-          <div className='flex'>
-            <div aria-label="success" className="status status-success mt-2 mr-1"></div>
-            <p>Live Session</p>
-          </div>
-
-          {/* class info + end button */}
-          <div className='flex justify-around mt-2'>
+          <div className="flex justify-between">
             <div>
-              <h1 className='text-slate-100'>Organisational Behaviour</h1>
-              <p className='text-slate-500 text-xs'>8ECE1 · Started at {time}</p>
+              <h1 className="text-slate-100">
+                {activeClass.subjectName}
+              </h1>
+              <p className="text-slate-500 text-xs">
+                {activeClass.classRoomName} · Started at {time}
+              </p>
+              {activeSessionId && (
+                <p className="text-slate-500 text-xs">Session: {activeSessionId}</p>
+              )}
             </div>
-            <button onClick={handleEndClass} className="btn btn-outline btn-error">
+
+            <button
+              onClick={handleEndClass}
+              className="btn btn-outline btn-error"
+            >
               End Class
             </button>
           </div>
 
-          {/* ── mode buttons — disabled if other mode is active ── */}
-          <div className='flex gap-3 mt-4'>
-            <input
-              id="classImageInput"
-              type="file"
-              accept="image/*"
-              capture="environment"
-              className="hidden"
-              onChange={handleFileChange}
-              disabled={activeMode === "manual"}
-            />
-
-            {/* photo button */}
-            <label
-              htmlFor={activeMode === "manual" ? "" : "classImageInput"}
-              onClick={() => activeMode === null && setActiveMode("photo")}
-              className={`h-12 w-1/2 rounded-xl cursor-pointer flex items-center justify-center
-                ${activeMode === "manual"
-                  ? "bg-base-300 text-slate-500 cursor-not-allowed opacity-50"
-                  : "bg-primary text-slate-900"}`}
-            >
-              Choose / Take Photo
-            </label>
-
-            {/* manual button */}
+          {/* MODE BUTTONS */}
+          <div className="flex gap-3 mt-4">
             <button
-              onClick={() => activeMode === null && setActiveMode("manual")}
+              onClick={() => setActiveMode("photo")}
+              disabled={activeMode === "manual"}
+              className={`h-12 w-1/2 rounded-xl
+                ${activeMode === "manual"
+                  ? "bg-base-300 opacity-50"
+                  : "bg-primary text-black"}`}
+            >
+              Photo
+            </button>
+
+            <button
+              onClick={() => setActiveMode("manual")}
               disabled={activeMode === "photo"}
               className={`h-12 w-1/2 rounded-xl
                 ${activeMode === "photo"
-                  ? "bg-base-300 text-slate-500 cursor-not-allowed opacity-50"
-                  : "bg-secondary text-slate-900"}`}
+                  ? "bg-base-300 opacity-50"
+                  : "bg-secondary text-black"}`}
             >
-              Mark Manually
+              Manual
             </button>
           </div>
 
-          {/* ── PHOTO MODE — image previews ── */}
+          {/* PHOTO MODE */}
           {activeMode === "photo" && (
-            <div className='mt-4 flex flex-col gap-3'>
+            <div className="mt-4 flex flex-col gap-3">
+              <input
+                id="deviceImgInput"
+                type="file"
+                accept="image/*"
+                className="hidden"
+                onChange={handleFileChange}
+              />
 
-              {/* all captured images stacked */}
+              <div className="bg-base-200 rounded-xl p-3 flex flex-col gap-3">
+                <div className="flex gap-2">
+                  <label
+                    htmlFor="deviceImgInput"
+                    className="btn btn-sm btn-secondary w-1/2"
+                  >
+                    Upload Image
+                  </label>
+
+                  <button
+                    className="btn btn-sm btn-primary w-1/2"
+                    onClick={fetchFromEsp32Cam}
+                    disabled={!esp32Url || submitStatus === "submitting"}
+                  >
+                    ESP32-CAM Image
+                  </button>
+                </div>
+
+                <div>
+                  <p className="text-xs text-slate-400 mb-2">ESP32-CAM capture URL</p>
+                  <input
+                    className="input input-sm input-bordered w-full"
+                    value={esp32Url}
+                    onChange={(e) => setEsp32Url(e.target.value)}
+                    placeholder="http://<esp32-ip>/capture"
+                  />
+                </div>
+              </div>
+
               {images.map((img, index) => (
                 <div key={index} className="relative">
                   <img
                     src={img.url}
-                    alt={`capture ${index + 1}`}
                     className="rounded-xl w-full max-h-52 object-cover"
                   />
-                  {/* remove button on top right of image */}
                   <button
                     onClick={() => removeImage(index)}
-                    className="absolute top-2 right-2 btn btn-xs btn-error btn-circle"
+                    className="absolute top-2 right-2 btn btn-xs btn-error"
                   >
                     ✕
                   </button>
-                  <p className="text-xs text-slate-500 mt-1 text-center">Photo {index + 1}</p>
                 </div>
               ))}
 
-              {/* action buttons */}
-              <div className="flex gap-2 mt-2">
-                <button onClick={handleCancelMode} className="btn btn-ghost btn-sm flex-1">
-                  Cancel
-                </button>
-                {images.length > 0 && (
-                  <button
-                    onClick={() => console.log("Sending all photos:", images.map(i => i.file))}
-                    className="btn btn-success btn-sm flex-1"
-                  >
-                    Send {images.length} Photo{images.length > 1 ? "s" : ""}
-                  </button>
-                )}
-              </div>
+              <button
+                className="btn btn-success"
+                onClick={submitPhotoAttendance}
+                disabled={!activeSessionId || images.length === 0 || submitStatus === "submitting"}
+              >
+                {submitStatus === "submitting" ? "Processing..." : "Submit Photo Attendance"}
+              </button>
             </div>
           )}
 
-          {/* ── MANUAL MODE — students table ── */}
+          {/* MANUAL MODE */}
           {activeMode === "manual" && (
-            <div className='mt-4'>
-              <div className="overflow-x-auto rounded-xl">
+            <div className="mt-4 flex flex-col gap-3">
+              <div className="overflow-x-auto">
                 <table className="table table-sm w-full">
                   <thead>
                     <tr>
@@ -183,16 +397,16 @@ function MyClasses() {
                     </tr>
                   </thead>
                   <tbody>
-                    {STUDENTS.map(student => (
-                      <tr key={student.id}>
-                        <td className="text-xs text-slate-400">{student.roll}</td>
-                        <td>{student.name}</td>
+                    {students.map((s) => (
+                      <tr key={s.userId}>
+                        <td>{s.rollNumber}</td>
+                        <td>{s.name}</td>
                         <td>
                           <input
                             type="checkbox"
-                            className="checkbox checkbox-success checkbox-sm"
-                            checked={attendance[student.id]}
-                            onChange={() => toggleAttendance(student.id)}
+                            className="checkbox checkbox-success"
+                            checked={attendance[s.userId] || false}
+                            onChange={() => toggleAttendance(s.userId)}
                           />
                         </td>
                       </tr>
@@ -201,35 +415,58 @@ function MyClasses() {
                 </table>
               </div>
 
-              <button onClick={handleCancelMode} className="btn btn-ghost btn-sm mt-3 w-full">
-                Cancel
+              <button
+                className="btn btn-success"
+                onClick={submitManualAttendance}
+                disabled={!activeSessionId || submitStatus === "submitting"}
+              >
+                {submitStatus === "submitting" ? "Saving..." : "Submit Manual Attendance"}
               </button>
             </div>
           )}
 
+          {submitResult && (
+            <div className="mt-4 bg-base-200 rounded-xl p-3 text-xs">
+              <pre className="whitespace-pre-wrap break-words">
+                {JSON.stringify(submitResult, null, 2)}
+              </pre>
+            </div>
+          )}
         </div>
       )}
 
-      {/* ── CLASS CARD — always visible ── */}
-      <div className='bg-base-100 rounded-xl mx-2 p-2'>
-        <div className="flex justify-between p-2">
-          <div>
-            <p className="font-bold">Organisational Behaviour</p>
-            <p className="text-xs text-slate-500 pt-4">OE-EC804C · 8ECE1</p>
-            <p className="text-xs text-slate-500">Monday · 9:00 – 10:00</p>
+      {/* ================= CLASS LIST ================= */}
+      {data?.map((item) => (
+        <div key={item.scheduleId} className="bg-base-100 rounded-xl mx-2 p-2">
+          <div className="flex justify-between p-2">
+            <div>
+              <p className="font-bold">{item.subjectName}</p>
+              <p className="text-xs text-slate-500">
+                {item.subjectCode} · {item.classRoomName}
+              </p>
+              <p className="text-xs text-slate-500">
+                {item.dayOfWeek} · {item.startTime} – {item.endTime}
+              </p>
+            </div>
+
+            {activeClassId === item.scheduleId ? (
+              <span className="badge badge-success">Active</span>
+            ) : (
+              <button
+                onClick={() => handleStartClass(item.scheduleId)}
+                disabled={activeClassId !== null}
+                className="btn btn-soft btn-success"
+              >
+                Start Class
+              </button>
+            )}
           </div>
-          {phase === "idle" ? (
-            <button onClick={handleStartClass} className="btn btn-soft btn-success mt-5">
-              Start Class
-            </button>
-          ) : (
-            <span className="badge badge-outline badge-success mt-5">Active</span>
-          )}
+
+          <div className="divider m-0 px-2"></div>
         </div>
-        <div className="divider m-0 px-2"></div>
-      </div>
+      ))}
     </>
-  )
+  );
 }
 
-export default MyClasses
+export default MyClasses;

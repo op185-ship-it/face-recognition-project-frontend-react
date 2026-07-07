@@ -21,10 +21,15 @@ import AdminStudentpage from "./components/AdminStudentpage";
 import Login from "./components/Login";
 import { useAuth } from "./context/AuthContext";
 import PrivateRoute from "./components/PrivateRoute";
+import RoleRedirect from "./components/RoleRedirect";
+import CaptureFaces from "./components/CaptureFaces";
 
 function App() {
   const { user } = useAuth();
   const userId = user?.userId;
+
+  // console.log(user);
+  
 
   const router = useMemo(
     () =>
@@ -41,6 +46,7 @@ function App() {
                 </PrivateRoute>
               }
             >
+              <Route index element={<RoleRedirect />} />
               {/* for students */}
               <Route
                 path="students"
@@ -100,16 +106,123 @@ function App() {
                 }}
               />
 
+              <Route
+              path="students/capture-faces"
+              element={<CaptureFaces/>}
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                console.log(userId);
+                
+                const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/students/info-for-image-store/${userId}`,
+                );
+
+                return res.json();
+              }}
+              />
+
               {/* for teachers */}
-              <Route path="teachers" element={<MyClasses />} />
-              <Route path="teachers/sessions" element={<Session />} />
-              <Route path="teachers/reports" element={<Report />} />
+              <Route 
+              path="teachers" 
+              element={<MyClasses />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/schedules`,
+                );
+                // console.log(response.json());
+                
+                return response.json();
+              }}
+
+              />
+              <Route
+                path="teachers/sessions"
+                element={<Session />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/sessions`,
+                  );
+                  return res.json();
+                }}
+              />
+              <Route
+                path="teachers/reports"
+                element={<Report />}
+                loader={async () => {
+                  if (!userId) {
+                    throw redirect("/login");
+                  }
+                  const res = await fetch(
+                    `${import.meta.env.VITE_API_BASE_URL}/teachers/${userId}/reports`,
+                  );
+                  return res.json();
+                }}
+              />
 
               {/* for admins */}
-              <Route path="/admin/managements" element={<Manage />} />
-              <Route path="/admin/schedules" element={<AdminSchedule />} />
-              <Route path="/admin/teachers" element={<AdminTeacherpage />} />
-              <Route path="/admin/students" element={<AdminStudentpage />} />
+              <Route path="/admin/managements" 
+              element={<Manage />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/admins/managements`,
+                );
+                return response.json();
+              }}
+              />
+              <Route 
+              path="/admin/schedules" 
+              element={<AdminSchedule />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/schedules`,
+                );
+                return response.json();
+              }}
+              
+              />
+              
+              <Route 
+              path="/admin/teachers" 
+              element={<AdminTeacherpage />}
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/teachers`,
+                );
+                return response.json();
+              }} 
+              
+              />
+              <Route 
+              path="/admin/students" 
+              element={<AdminStudentpage />} 
+              loader={async ()=>{
+                if(!userId){
+                  throw redirect("/login")
+                }
+                const response = await fetch(
+                  `${import.meta.env.VITE_API_BASE_URL}/students`,
+                );
+                return response.json();
+              }}
+
+              />
             </Route>
           </>,
         ),
